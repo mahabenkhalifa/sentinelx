@@ -41,4 +41,8 @@ export class ApiService {
   revokeSource(id: string) {
     return this.http.delete(`/api/v1/sources/${id}`);
   }
+
+    updateAlertStatus(id: string, status: "OPEN" | "ACKNOWLEDGED" | "CLOSED") {
+    return this.http.patch<{ alert: Alert }>(`/api/v1/alerts/${id}`, { status });
+  }
 }

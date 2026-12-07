@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "@tanstack/angular-hotkeys": "^0.25.1"
+  }
+}

@@ -42,6 +42,7 @@ export interface EventsPage {
 
 export interface Alert {
   id: string;
+  _id?: string; 
   ruleName: string;
   title: string;
   severity: Severity;

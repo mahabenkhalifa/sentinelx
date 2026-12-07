@@ -24,11 +24,10 @@ import type { Alert } from "../../core/models";
     @if (loading()) {
       <p class="empty">Loading…</p>
     } @else if (alerts().length === 0) {
-      <p class="empty">No alerts. Send events via /api/v1/ingest and wait for a rule to fire.</p>
+      <p class="empty">No alerts found.</p>
     } @else {
       <div class="alert-list">
-        @for (a of alerts(); track a.id) {
-          <div class="alert-row" [class]="'sev-' + a.severity.toLowerCase()">
+          @for (a of alerts(); track a.id || a._id) {          <div class="alert-row" [class]="'sev-' + a.severity.toLowerCase()">
             <div class="left">
               <span class="sev" [class]="a.severity.toLowerCase()">{{ a.severity }}</span>
               <div class="info">
@@ -36,7 +35,17 @@ import type { Alert } from "../../core/models";
                 <div class="meta">Rule: <code>{{ a.ruleName }}</code> · ×{{ a.count }} · last seen {{ a.lastSeenAt | date:'short' }}</div>
               </div>
             </div>
-            <span class="status" [class]="a.status.toLowerCase()">{{ a.status }}</span>
+            
+            <!-- NEW: Triage Actions -->
+            <div class="actions">
+              @if (a.status === 'OPEN') {
+                <button class="btn-ack" (click)="updateStatus(a.id || a._id!, 'ACKNOWLEDGED')">Acknowledge</button>
+                <button class="btn-close" (click)="updateStatus(a.id || a._id!, 'CLOSED')">Close</button>
+              } @else {
+                <span class="status" [class]="a.status.toLowerCase()">{{ a.status }}</span>
+              }
+            </div>
+            
           </div>
         }
       </div>
@@ -47,7 +56,7 @@ import type { Alert } from "../../core/models";
     .filters { display: flex; gap: 1rem; align-items: end; margin-bottom: 1rem; }
     label { font-size: 0.8rem; color: #475569; display: flex; flex-direction: column; gap: 0.25rem; }
     select { padding: 0.4rem 0.6rem; border: 1px solid #cbd5e1; border-radius: 0.375rem; font-size: 0.85rem; }
-    button { padding: 0.45rem 1rem; background: #0284c7; color: #fff; border: 0; border-radius: 0.375rem; cursor: pointer; font-size: 0.85rem; }
+    .filters button { padding: 0.45rem 1rem; background: #0284c7; color: #fff; border: 0; border-radius: 0.375rem; cursor: pointer; font-size: 0.85rem; }
     .alert-list { display: flex; flex-direction: column; gap: 0.5rem; }
     .alert-row { display: flex; justify-content: space-between; align-items: center; padding: 0.85rem 1rem; background: #fff; border: 1px solid #e2e8f0; border-left: 4px solid #cbd5e1; border-radius: 0.5rem; }
     .alert-row.sev-low { border-left-color: #3b82f6; }
@@ -68,6 +77,13 @@ import type { Alert } from "../../core/models";
     .status.acknowledged { background: #fef3c7; color: #92400e; }
     .status.closed { background: #d1fae5; color: #065f46; }
     .empty { color: #94a3b8; font-size: 0.85rem; }
+    
+    /* NEW: Button Styles */
+    .actions { display: flex; gap: 0.5rem; align-items: center; }
+    .btn-ack { background: #f59e0b; color: white; border: none; padding: 0.3rem 0.6rem; border-radius: 0.375rem; font-size: 0.75rem; font-weight: 600; cursor: pointer; }
+    .btn-ack:hover { background: #d97706; }
+    .btn-close { background: #10b981; color: white; border: none; padding: 0.3rem 0.6rem; border-radius: 0.375rem; font-size: 0.75rem; font-weight: 600; cursor: pointer; }
+    .btn-close:hover { background: #059669; }
   `],
 })
 export class AlertsComponent implements OnInit {
@@ -83,6 +99,17 @@ export class AlertsComponent implements OnInit {
     this.api.listAlerts({ status: this.statusFilter || undefined, limit: 100 }).subscribe({
       next: (res) => { this.alerts.set(res.alerts); this.loading.set(false); },
       error: () => this.loading.set(false),
+    });
+  }
+
+  updateStatus(id: string, status: 'ACKNOWLEDGED' | 'CLOSED') {
+    this.api.updateAlertStatus(id, status).subscribe({
+      next: () => {
+          this.alerts.update(currentAlerts => 
+          currentAlerts.map(a => (a.id || a._id) === id ? { ...a, status } : a)
+        );
+      },
+      error: (err) => console.error("Failed to update status", err)
     });
   }
 }
